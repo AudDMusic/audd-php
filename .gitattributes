@@ -1,0 +1,5 @@
+# Left out of the archive that Composer installs.
+/AGENTS.md export-ignore
+/.claude export-ignore
+/.cursor export-ignore
+/.windsurf export-ignore
