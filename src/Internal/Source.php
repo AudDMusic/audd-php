@@ -66,7 +66,8 @@ final class Source
         if (is_string($source)) {
             if (is_file($source)) {
                 $path = $source;
-                $name = basename($path);
+                // Encoded as browsers do it, because Guzzle puts the name between quotation marks as it is.
+                $name = strtr(basename($path), ['"' => '%22', "\r" => '%0D', "\n" => '%0A']);
                 return static function () use ($path, $name): array {
                     $fh = fopen($path, 'rb');
                     if ($fh === false) {

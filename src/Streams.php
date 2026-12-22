@@ -83,9 +83,7 @@ final class Streams
     {
         $notification = $body['notification'] ?? null;
         if (is_array($notification) && !array_is_list($notification)) {
-            $time = $body['time'] ?? null;
-            $outerTime = is_numeric($time) ? (int) $time : null;
-            $notif = new StreamCallbackNotification($notification, $outerTime);
+            $notif = new StreamCallbackNotification($notification, $body['time'] ?? null);
             return new CallbackEvent(match: null, notification: $notif);
         }
         if (isset($body['result']) && is_array($body['result'])) {

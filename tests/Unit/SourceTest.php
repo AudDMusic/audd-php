@@ -58,6 +58,22 @@ final class SourceTest extends TestCase
         }
     }
 
+    public function testAFileNameStaysInsideItsQuotationMarks(): void
+    {
+        $path = sys_get_temp_dir() . "/audd-say \"hi\"\r\nX-Other: 1 é.mp3";
+        try {
+            file_put_contents($path, 'audio');
+            [, $files] = Source::prepare($path)();
+            self::assertNotNull($files);
+            self::assertStringContainsString(
+                "; filename=\"audd-say %22hi%22%0D%0AX-Other: 1 é.mp3\"\r\n",
+                (string) new MultipartStream($files),
+            );
+        } finally {
+            @unlink($path);
+        }
+    }
+
     public function testRawBytesViaSourceBytesWrapper(): void
     {
         $reopen = Source::prepare(Source::bytes("\x00\x01\x02 hello"));

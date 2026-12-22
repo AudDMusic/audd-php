@@ -148,6 +148,41 @@ final class ResponseToleranceTest extends TestCase
         self::assertNull($problem->time);
     }
 
+    /**
+     * A number that doesn't fit an int is null (or 0) and costs nothing else.
+     *
+     * @dataProvider numbersThatDoNotFit
+     */
+    public function testCallbackNumbersThatDoNotFit(string $number): void
+    {
+        $match = Streams::handleCallback(str_replace('#', $number, '{"result":{"radio_id":#,"play_length":#,"results":[{"title":"T","score":#,"audio_id":#}]}}'))->match;
+        self::assertNotNull($match);
+        self::assertSame(0, $match->radio_id);
+        self::assertNull($match->play_length);
+        self::assertSame('T', $match->song->title);
+        self::assertNull($match->song->score);
+        self::assertNull($match->song->audio_id);
+
+        $problem = Streams::handleCallback(str_replace('#', $number, '{"notification":{"radio_id":#,"notification_code":#,"notification_message":"can\'t connect"},"time":#}'))->notification;
+        self::assertNotNull($problem);
+        self::assertSame(0, $problem->radio_id);
+        self::assertSame(0, $problem->notification_code);
+        self::assertSame("can't connect", $problem->notification_message);
+        self::assertNull($problem->time);
+    }
+
+    /** @return iterable<array{string}> */
+    public static function numbersThatDoNotFit(): iterable
+    {
+        yield ['1e19'];
+        yield ['-1e19'];
+        yield ['1e999'];
+        yield ['9223372036854775808'];
+        yield ['99999999999999999999'];
+        yield ['"1e19"'];
+        yield ['"99999999999999999999"'];
+    }
+
     /** @dataProvider notificationsOfTheWrongKind */
     public function testANotificationOfTheWrongKindNeverHidesAResult(string $notification): void
     {

@@ -24,15 +24,15 @@ final class StreamCallbackNotification extends ForwardCompatModel
 
     /**
      * @param array<string, mixed> $payload   The inner `notification` object.
-     * @param int|null             $outerTime The outer `time` field, when known.
+     * @param mixed                $outerTime The outer `time` field, when known.
      */
-    public function __construct(array $payload, ?int $outerTime = null)
+    public function __construct(array $payload, mixed $outerTime = null)
     {
         $this->radio_id = self::asInt($payload['radio_id'] ?? null) ?? 0;
         $this->stream_running = self::asBool($payload['stream_running'] ?? null);
         $this->notification_code = self::asInt($payload['notification_code'] ?? null) ?? 0;
         $this->notification_message = self::asString($payload['notification_message'] ?? null) ?? '';
-        $this->time = $outerTime;
+        $this->time = self::asInt($outerTime);
         parent::__construct(self::extractExtras($payload, self::KNOWN), $payload);
     }
 }
