@@ -99,9 +99,9 @@ $result = $audd->recognize(
     'https://audd.tech/example.mp3',
     return_metadata: ['apple_music', 'spotify'],
 );
-echo $result->apple_music->url, "\n";  // direct Apple Music link
-echo $result->spotify->uri, "\n";      // spotify:track:...
-echo $result->previewUrl(), "\n";      // first preview across requested providers, or null
+echo $result?->apple_music?->url, "\n";  // direct Apple Music link
+echo $result?->spotify?->uri, "\n";      // spotify:track:...
+echo $result?->previewUrl(), "\n";       // first preview across requested providers, or null
 ```
 
 Valid `return_metadata` values: `apple_music`, `spotify`, `deezer`, `musicbrainz`. The corresponding properties (`$result->apple_music`, `$result->spotify`, …) are `null` when not requested.
@@ -115,7 +115,7 @@ When a match comes from your [custom catalog](#custom-catalog-advanced), both `R
 Every typed model exposes `extras` carrying any fields the SDK doesn't surface as a typed property. This is the supported way to read additional fields the SDK doesn't surface as typed properties:
 
 ```php
-$result = $audd->recognize('https://example.mp3', return_metadata: ['apple_music']);
+$result = $audd->recognize('https://audd.tech/example.mp3', return_metadata: ['apple_music']);
 
 // Top-level extras
 $genre = $result->extras['genre'] ?? null;
@@ -171,7 +171,7 @@ use AudD\Errors\AudDAuthenticationException;
 use AudD\Errors\AudDInvalidAudioException;
 
 try {
-    $result = (new AudD())->recognize('https://example.mp3');
+    $result = (new AudD())->recognize('https://audd.tech/example.mp3');
 } catch (AudDAuthenticationException $e) {
     exit("check your token: [#{$e->errorCode}] {$e->apiMessage}\n");
 } catch (AudDInvalidAudioException $e) {
