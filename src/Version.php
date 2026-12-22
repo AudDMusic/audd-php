@@ -9,7 +9,7 @@ namespace AudD;
  */
 final class Version
 {
-    public const VERSION = '1.5.19';
+    public const VERSION = '1.6.0';
 
     /**
      * @return string The User-Agent header value emitted on every request.

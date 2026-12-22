@@ -13,10 +13,10 @@ The API itself is so simple that it can easily be used even without an SDK: [doc
 ## Quickstart
 
 ```bash
-composer require audd/audd:^1.5.19
+composer require audd/audd:^1.6.0
 ```
 
-Get your API token at [dashboard.audd.io](https://dashboard.audd.io).
+Get your API token at [dashboard.audd.io](https://dashboard.audd.io). The first 300 requests are free.
 
 Recognize from a URL:
 
@@ -238,12 +238,12 @@ If the client you inject is a Guzzle client, the SDK passes its timeouts as per-
 
 | Class         | Endpoints                                                    | Retried on                                                                              |
 |---------------|--------------------------------------------------------------|-----------------------------------------------------------------------------------------|
-| `RECOGNITION` | `recognize`, `recognizeEnterprise`, `advanced->*`            | failures to establish the connection, and 5xx responses                                 |
+| `RECOGNITION` | `recognize`, `recognizeEnterprise`, `advanced->*`            | failures to connect (DNS, TCP, TLS), and 5xx responses                                  |
 | `READ`        | `streams->list`, `streams->getCallbackUrl`, longpoll         | any network error, plus 408, 429, and 5xx                                               |
-| `MUTATING`    | `streams->setCallbackUrl`, `streams->add`, `streams->delete` | failures to establish the connection — never 5xx (the change may already have been applied) |
+| `MUTATING`    | `streams->setCallbackUrl`, `streams->add`, `streams->delete` | failures to connect — never 5xx (the change may already have been applied)              |
 | `NONE`        | `customCatalog->add`                                         | never retried automatically: check the error before sending it again (an upload to an `audio_id` that already holds a song replaces it) |
 
-`RECOGNITION` will not double-bill your account: any failure after the connection is up and the upload is in flight is surfaced rather than retried, because the server may already be processing the audio.
+A recognition that times out, or whose connection breaks after the request was sent, isn't sent again, because the server may already have the audio. A 5xx response arrives after the upload, so each retry sends the audio again. If a connection that was kept open from an earlier call turns out to be closed, cURL itself sends a `recognize` request once more, on a new connection. With `maxRetries: 1`, every call is sent once.
 
 **Inspection.** Pass an `onEvent` closure to receive an `AudDEvent` for every request / response / exception — useful for metrics, distributed tracing, or attaching `requestId` to your application logs. Events never carry the api_token or request bytes; exceptions raised from the hook are swallowed and routed through the PSR-3 logger at `debug` level so observability can't break the request path.
 
@@ -276,29 +276,37 @@ foreach ($audd->streams()->list() as $stream) {
 }
 ```
 
-Inside your webhook handler, parse the POST body into a typed result. `handleCallback()` accepts a PSR-7 `ServerRequestInterface`, raw JSON bytes, or an already-decoded array — pick whichever your framework gives you:
+The page behind that URL parses the POST body into a typed result:
 
 ```php
+<?php
+
+require __DIR__ . '/vendor/autoload.php';
+
+use AudD\Errors\AudDSerializationException;
 use AudD\Streams;
 
-// PSR-7 request from your framework:
-$result = Streams::handleCallback($request);
-
-// or raw bytes:
-$result = Streams::handleCallback(file_get_contents('php://input'));
-
-if ($result->isMatch()) {
-    $m = $result->match;
-    echo $m->song->artist, ' — ', $m->song->title, "\n";
-    foreach ($m->alternatives as $alt) {
-        echo "  alt: ", $alt->artist, ' — ', $alt->title, "\n";
+try {
+    $event = Streams::handleCallback(file_get_contents('php://input'));
+    if ($event->isMatch()) {
+        $song = $event->match->song;
+        error_log("{$song->artist} — {$song->title}");
+    } elseif ($event->isNotification()) {
+        error_log("notification: {$event->notification->notification_message}");
     }
-} elseif ($result->isNotification()) {
-    echo 'notification: ', $result->notification->notification_message, "\n";
+} catch (AudDSerializationException $e) {
+    error_log("not a callback: {$e->getMessage()}");
 }
+
+// 200 OK in every case: a callback that gets another status is queued and sent again
+http_response_code(200);
 ```
 
-Use `Streams::parseCallback($array)` if you already have the decoded JSON. Both methods are static.
+Answer `200 OK` to every POST on the callback path, and log a body you can't read: a callback that gets another status is [put in a queue and sent again](https://docs.audd.io/streams#using-callbacks).
+
+A callback with a match is one play of a song. `$event->match->song` is the top match; `$event->match->alternatives` can have other candidates for the same play, sometimes with a different artist or title.
+
+In a framework, pass `handleCallback()` the PSR-7 request (`ServerRequestInterface`) or the raw body, such as `$request->getContent()` in Laravel and Symfony. An array that is already decoded works too, also with `Streams::parseCallback($array)`. These methods are static and send no request.
 
 `add()` accepts direct stream URLs (DASH, Icecast, HLS, m3u/m3u8) and the shortcuts `twitch:<channel>`, `youtube:<video_id>`, `youtube-ch:<channel_id>`.
 

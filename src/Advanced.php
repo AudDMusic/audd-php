@@ -61,7 +61,8 @@ final class Advanced
         $data = $params ?? [];
 
         $do = function () use ($method, $data): \AudD\Internal\HttpResponse {
-            return $this->http->postForm(self::API_BASE . '/' . $method . '/', $data);
+            $sendOnce = $this->recognitionPolicy->sendsOnce();
+            return $this->http->postForm(self::API_BASE . '/' . $method . '/', $data, sendOnce: $sendOnce);
         };
 
         try {

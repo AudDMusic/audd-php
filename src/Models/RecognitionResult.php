@@ -33,6 +33,7 @@ final class RecognitionResult extends ForwardCompatModel
     public readonly ?AppleMusicMetadata $apple_music;
     public readonly ?SpotifyMetadata $spotify;
     public readonly ?DeezerMetadata $deezer;
+    /** @deprecated Napster has shut down, and the API no longer returns its data. */
     public readonly ?NapsterMetadata $napster;
     /** @var list<MusicBrainzEntry>|null */
     public readonly ?array $musicbrainz;

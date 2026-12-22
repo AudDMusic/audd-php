@@ -13,7 +13,7 @@ final class StreamCallbackSong extends ForwardCompatModel
 {
     private const KNOWN = [
         'artist', 'title', 'score', 'album', 'release_date', 'label',
-        'song_link', 'isrc', 'upc', 'apple_music', 'spotify', 'deezer', 'napster', 'musicbrainz',
+        'song_link', 'isrc', 'upc', 'apple_music', 'spotify', 'deezer', 'napster', 'musicbrainz', 'audio_id',
     ];
 
     public readonly string $artist;
@@ -29,9 +29,12 @@ final class StreamCallbackSong extends ForwardCompatModel
     public readonly ?AppleMusicMetadata $apple_music;
     public readonly ?SpotifyMetadata $spotify;
     public readonly ?DeezerMetadata $deezer;
+    /** @deprecated Napster has shut down, and the API no longer returns its data. */
     public readonly ?NapsterMetadata $napster;
     /** @var list<MusicBrainzEntry>|null */
     public readonly ?array $musicbrainz;
+    /** The `audio_id` of a song from your custom catalog; null for other songs. */
+    public readonly ?int $audio_id;
 
     /**
      * @param array<string, mixed> $payload
@@ -41,6 +44,7 @@ final class StreamCallbackSong extends ForwardCompatModel
         $this->artist = self::asString($payload['artist'] ?? null) ?? '';
         $this->title = self::asString($payload['title'] ?? null) ?? '';
         $this->score = self::asInt($payload['score'] ?? null);
+        $this->audio_id = self::asInt($payload['audio_id'] ?? null);
         $this->album = self::asString($payload['album'] ?? null);
         $this->release_date = self::asString($payload['release_date'] ?? null);
         $this->label = self::asString($payload['label'] ?? null);

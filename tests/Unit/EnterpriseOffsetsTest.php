@@ -63,6 +63,24 @@ final class EnterpriseOffsetsTest extends TestCase
         self::assertArrayNotHasKey('end_seconds', $matches[0]->extras);
     }
 
+    public function testPositionsAreExactToTheMillisecond(): void
+    {
+        // 24 + 9020 / 1000 is 33.019999999999996 in floating point.
+        $mock = new MockHttp();
+        $mock->handler->append(MockHttp::jsonResponse(200, [
+            'status' => 'success',
+            'result' => [
+                ['offset' => '00:24', 'songs' => [['title' => 'T', 'start_offset' => 9020, 'end_offset' => 9980]]],
+            ],
+        ]));
+
+        $audd = new AudD(apiToken: 'test', httpClient: $mock->buildClient());
+        $matches = $audd->recognizeEnterprise('https://audd.tech/long.mp3', limit: 1);
+
+        self::assertSame(33.02, $matches[0]->start_seconds);
+        self::assertSame(33.98, $matches[0]->end_seconds);
+    }
+
     public function testChunkOffsetOverOneHourAnchorsSeconds(): void
     {
         $mock = new MockHttp();

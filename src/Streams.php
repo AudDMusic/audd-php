@@ -81,9 +81,11 @@ final class Streams
      */
     public static function parseCallback(array $body): CallbackEvent
     {
-        if (isset($body['notification']) && is_array($body['notification'])) {
-            $outerTime = isset($body['time']) ? (int) $body['time'] : null;
-            $notif = new StreamCallbackNotification($body['notification'], $outerTime);
+        $notification = $body['notification'] ?? null;
+        if (is_array($notification) && !array_is_list($notification)) {
+            $time = $body['time'] ?? null;
+            $outerTime = is_numeric($time) ? (int) $time : null;
+            $notif = new StreamCallbackNotification($notification, $outerTime);
             return new CallbackEvent(match: null, notification: $notif);
         }
         if (isset($body['result']) && is_array($body['result'])) {
@@ -346,8 +348,8 @@ final class Streams
      */
     private function postFor(string $path, array $data, Retry $policy): mixed
     {
-        $do = function () use ($path, $data): \AudD\Internal\HttpResponse {
-            return $this->http->postForm(self::API_BASE . '/' . $path . '/', $data);
+        $do = function () use ($path, $data, $policy): \AudD\Internal\HttpResponse {
+            return $this->http->postForm(self::API_BASE . '/' . $path . '/', $data, sendOnce: $policy->sendsOnce());
         };
         try {
             $resp = $policy->run($do);

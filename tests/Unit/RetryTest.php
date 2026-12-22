@@ -67,8 +67,10 @@ final class RetryTest extends TestCase
     {
         $mock = new MockHttp();
         $mock->handler->append(new ConnectException(
-            'connection refused',
+            'cURL error 7: Failed to connect',
             new Request('POST', 'https://x'),
+            null,
+            ['errno' => 7, 'connect_time' => 0.0, 'request_size' => 0],
         ));
         $mock->handler->append(MockHttp::jsonResponse(200, ['status' => 'success', 'result' => null]));
 
@@ -85,7 +87,7 @@ final class RetryTest extends TestCase
             'cURL error 28: Operation too slow',
             new Request('POST', 'https://x'),
             null,
-            ['errno' => 28, 'connect_time' => 0.012],
+            ['errno' => 28, 'connect_time' => 0.012, 'request_size' => 200385],
         ));
         $mock->handler->append(MockHttp::jsonResponse(200, ['status' => 'success', 'result' => null]));
 
@@ -105,13 +107,52 @@ final class RetryTest extends TestCase
             'cURL error 28: Connection timed out',
             new Request('POST', 'https://x'),
             null,
-            ['errno' => 28, 'connect_time' => 0.0],
+            ['errno' => 28, 'connect_time' => 0.0, 'request_size' => 0],
         ));
         $mock->handler->append(MockHttp::jsonResponse(200, ['status' => 'success', 'result' => null]));
 
         $audd = new AudD(apiToken: 'test', httpClient: $mock->buildClient(), backoffFactor: 0.001);
         self::assertNull($audd->recognize('https://x.mp3'));
         self::assertCount(2, $mock->history);
+    }
+
+    /**
+     * What cURL reports about requests the server may have received.
+     *
+     * @return array<string, array{array<string, int|float>}>
+     */
+    public static function contextsAfterTheRequestWasSent(): array
+    {
+        return [
+            'the server closed the connection without an answer' => [
+                ['errno' => 52, 'connect_time' => 0.0002, 'request_size' => 200385],
+            ],
+            // cURL's connect_time is 0 when it uses a connection that was kept open.
+            'a timeout on a connection that was kept open' => [
+                ['errno' => 28, 'connect_time' => 0, 'request_size' => 200385],
+            ],
+            'a handler that does not tell what was sent' => [[]],
+        ];
+    }
+
+    /**
+     * @dataProvider contextsAfterTheRequestWasSent
+     *
+     * @param array<string, int|float> $context
+     */
+    public function testRecognitionPolicyDoesNotResendWhatTheServerMayHaveReceived(array $context): void
+    {
+        $mock = new MockHttp();
+        $mock->handler->append(new ConnectException('failed', new Request('POST', 'https://x'), null, $context));
+        $mock->handler->append(MockHttp::jsonResponse(200, ['status' => 'success', 'result' => null]));
+
+        $audd = new AudD(apiToken: 'test', httpClient: $mock->buildClient(), backoffFactor: 0.001);
+        try {
+            $audd->recognize('https://x.mp3');
+            self::fail('expected error');
+        } catch (AudDConnectionException) {
+            self::assertCount(1, $mock->history);
+        }
     }
 
     public function testReadPolicyExhaustsRetriesAndSurfacesConnectionException(): void

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace AudD\Models;
 
+/**
+ * @deprecated Napster has shut down, and the API no longer returns its data.
+ */
 final class NapsterMetadata extends ForwardCompatModel
 {
     private const KNOWN = ['id', 'name', 'isrc', 'artistName', 'albumName'];

@@ -137,29 +137,28 @@ function writeRow($fh, array $row): void
 }
 
 /**
+ * A match is one play of a song: one row, with the top match. Other candidates
+ * for the same play are in $match->alternatives.
+ *
  * @param resource $fh
  */
 function writeMatch(StreamCallbackMatch $match, int $radioId, $fh): void
 {
-    $receivedAt = (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format(DateTimeInterface::ATOM);
-    $timestamp = $match->timestamp ?? '';
-    $songs = array_merge([$match->song], $match->alternatives);
-    foreach ($songs as $song) {
-        writeRow($fh, [
-            $receivedAt,
-            (string) $radioId,
-            $timestamp,
-            (string) $song->score,
-            $song->artist,
-            $song->title,
-            $song->album ?? '',
-            $song->song_link ?? '',
-        ]);
-        fwrite(
-            STDERR,
-            sprintf("logged %s — %s (radio_id=%d)\n", $song->artist, $song->title, $radioId),
-        );
-    }
+    $song = $match->song;
+    writeRow($fh, [
+        (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format(DateTimeInterface::ATOM),
+        (string) $radioId,
+        $match->timestamp ?? '',
+        (string) $song->score,
+        $song->artist,
+        $song->title,
+        $song->album ?? '',
+        $song->song_link ?? '',
+    ]);
+    fwrite(
+        STDERR,
+        sprintf("logged %s — %s (radio_id=%d)\n", $song->artist, $song->title, $radioId),
+    );
 }
 
 // ─── main ────────────────────────────────────────────────────────────────

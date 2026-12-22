@@ -19,7 +19,6 @@ final class Retry
     private const HTTP_TOO_MANY_REQUESTS = 429;
     private const HTTP_SERVER_ERROR_FLOOR = 500;
     private const BACKOFF_MAX_SECONDS = 30.0;
-    private const CURL_OPERATION_TIMED_OUT = 28;
 
     /** Total attempts per call, including the first. Always at least 1. */
     public readonly int $maxAttempts;
@@ -30,6 +29,15 @@ final class Retry
         public readonly float $backoffFactor = 0.5,
     ) {
         $this->maxAttempts = max(1, $maxAttempts);
+    }
+
+    /**
+     * Whether a request must not be sent a second time by cURL either: it
+     * changes something, or the caller allowed a single attempt.
+     */
+    public function sendsOnce(): bool
+    {
+        return $this->retryClass === RetryClass::MUTATING || $this->maxAttempts === 1;
     }
 
     /**
@@ -101,23 +109,23 @@ final class Retry
         return match ($this->retryClass) {
             RetryClass::READ => $exc instanceof TransferException,
             RetryClass::RECOGNITION, RetryClass::MUTATING => $exc instanceof ConnectException
-                && !self::timedOutAfterConnecting($exc),
+                && self::sentNothing($exc),
             RetryClass::NONE => false,
         };
     }
 
     /**
-     * A cURL timeout on a connection that was already established: the
-     * request may have reached the server, so it is not a pre-upload failure.
+     * Whether the failure came before the first byte of the request was sent.
+     * Guzzle's ConnectException alone doesn't say so: it also reports a server
+     * that closed the connection after the upload, and a timeout while waiting
+     * for the answer. cURL counts the bytes it sent. Without that number (a
+     * handler that isn't cURL) the server may have received the request.
      */
-    private static function timedOutAfterConnecting(ConnectException $exc): bool
+    private static function sentNothing(ConnectException $exc): bool
     {
-        $context = $exc->getHandlerContext();
-        $connectTime = $context['connect_time'] ?? 0;
+        $bytesSent = $exc->getHandlerContext()['request_size'] ?? null;
 
-        return ($context['errno'] ?? null) === self::CURL_OPERATION_TIMED_OUT
-            && is_numeric($connectTime)
-            && (float) $connectTime > 0.0;
+        return is_numeric($bytesSent) && (float) $bytesSent === 0.0;
     }
 
     private function backoffDelay(int $attempt): float

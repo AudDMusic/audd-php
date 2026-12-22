@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace AudD\Tests\Unit;
 
 use AudD\AudD;
+use AudD\Errors\AudDSerializationException;
 use AudD\Models\EnterpriseMatch;
 use AudD\Models\RecognitionResult;
 use AudD\Streams;
+use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -93,6 +95,95 @@ final class ResponseToleranceTest extends TestCase
         self::assertNull($result->album);
         self::assertNull($result->audio_id);
         self::assertSame('Real Title', $result->title);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function resultsOfTheWrongKind(): iterable
+    {
+        yield 'an empty list' => ['[]'];
+        yield 'a list' => ['[{"title":"T"}]'];
+        yield 'text' => ['"x"'];
+        yield 'a number' => ['7'];
+        yield 'true' => ['true'];
+    }
+
+    /** @dataProvider resultsOfTheWrongKind */
+    public function testAResultOfTheWrongKindIsNoMatch(string $result): void
+    {
+        $mock = new MockHttp();
+        $mock->handler->append(new Response(200, [], '{"status":"success","result":' . $result . '}'));
+
+        $audd = new AudD(apiToken: 'test', httpClient: $mock->buildClient());
+
+        self::assertNull($audd->recognize('https://x.mp3'));
+    }
+
+    public function testStreamCallbackSongFromYourCatalogHasItsAudioId(): void
+    {
+        $event = Streams::parseCallback(['result' => ['radio_id' => 7, 'results' => [['audio_id' => '42']]]]);
+
+        self::assertNotNull($event->match);
+        self::assertSame(42, $event->match->song->audio_id);
+        self::assertArrayNotHasKey('audio_id', $event->match->song->extras);
+    }
+
+    /** A field of the wrong type is null (or empty) and costs nothing else. */
+    public function testCallbackFieldsOfTheWrongType(): void
+    {
+        $match = Streams::handleCallback('{"result":{"radio_id":[7],"timestamp":{"a":1},"play_length":[1],"results":[1,null,"x",{"title":7,"score":"85"}]}}')->match;
+        self::assertNotNull($match);
+        self::assertSame(0, $match->radio_id);
+        self::assertNull($match->timestamp);
+        self::assertNull($match->play_length);
+        self::assertSame('7', $match->song->title);
+        self::assertSame(85, $match->song->score);
+        self::assertSame([], $match->alternatives);
+
+        $problem = Streams::handleCallback('{"notification":{"radio_id":[3],"stream_running":[1],"notification_code":{"a":1},"notification_message":"can\'t connect"},"time":{"a":1}}')->notification;
+        self::assertNotNull($problem);
+        self::assertSame(0, $problem->radio_id);
+        self::assertNull($problem->stream_running);
+        self::assertSame(0, $problem->notification_code);
+        self::assertSame("can't connect", $problem->notification_message);
+        self::assertNull($problem->time);
+    }
+
+    /** @dataProvider notificationsOfTheWrongKind */
+    public function testANotificationOfTheWrongKindNeverHidesAResult(string $notification): void
+    {
+        $event = Streams::handleCallback('{"notification":' . $notification . ',"result":{"results":[{"title":"T"}]}}');
+
+        self::assertSame('T', $event->match?->song->title);
+    }
+
+    /** @return iterable<array{string}> */
+    public static function notificationsOfTheWrongKind(): iterable
+    {
+        yield ['null'];
+        yield ['"x"'];
+        yield ['[]'];
+        yield ['[1]'];
+    }
+
+    /** @dataProvider bodiesThatAreNoCallback */
+    public function testABodyThatIsNoCallbackIsASerializationException(string $body): void
+    {
+        $this->expectException(AudDSerializationException::class);
+        Streams::handleCallback($body);
+    }
+
+    /** @return iterable<array{string}> */
+    public static function bodiesThatAreNoCallback(): iterable
+    {
+        foreach (['', 'hello', 'null', '7', '"x"', '[]', '{}', '[1]'] as $body) {
+            yield [$body];
+        }
+        foreach (['null', '[]', '"x"'] as $value) {
+            yield ['{"notification":' . $value . '}'];
+            yield ['{"result":' . $value . '}'];
+        }
+        yield ['{"result":{"results":"x"}}'];
+        yield ['{"result":{"results":[]}}'];
     }
 
     public function testStreamCallbackSongWithoutScoreParses(): void

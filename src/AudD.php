@@ -258,8 +258,9 @@ final class AudD
         $reopen = Source::prepare($source);
         $ret = self::formatReturn($return_metadata);
         $url = self::API_BASE . '/';
+        $sendOnce = $this->recognitionPolicy()->sendsOnce();
 
-        $do = function () use ($reopen, $ret, $market, $timeout, $extra_parameters): \AudD\Internal\HttpResponse {
+        $do = function () use ($reopen, $ret, $market, $timeout, $extra_parameters, $sendOnce): \AudD\Internal\HttpResponse {
             [$data, $files] = $reopen();
             // extra_parameters first; typed params win on collision.
             foreach ($extra_parameters as $k => $v) {
@@ -272,9 +273,9 @@ final class AudD
                 $data['market'] = $market;
             }
             if ($files !== null) {
-                return $this->http->postMultipart(self::API_BASE . '/', $data, $files, $timeout);
+                return $this->http->postMultipart(self::API_BASE . '/', $data, $files, $timeout, $sendOnce);
             }
-            return $this->http->postForm(self::API_BASE . '/', $data, $timeout);
+            return $this->http->postForm(self::API_BASE . '/', $data, $timeout, $sendOnce);
         };
 
         $this->safeEmit(new AudDEvent(
@@ -310,7 +311,8 @@ final class AudD
 
         $body = ResponseDecoder::decodeOrThrow($resp, logger: $this->logger);
         $result = $body['result'] ?? null;
-        if ($result === null || !is_array($result)) {
+        // A song is a JSON object; json_decode turns that into an array that isn't a list.
+        if (!is_array($result) || array_is_list($result)) {
             return null;
         }
         return new RecognitionResult($result);
@@ -374,9 +376,10 @@ final class AudD
                     $data,
                     $files,
                     $timeout,
+                    sendOnce: true,
                 );
             }
-            return $this->enterpriseHttp->postForm(self::ENTERPRISE_BASE . '/', $data, $timeout);
+            return $this->enterpriseHttp->postForm(self::ENTERPRISE_BASE . '/', $data, $timeout, sendOnce: true);
         };
 
         $this->safeEmit(new AudDEvent(
@@ -435,8 +438,11 @@ final class AudD
                     // fragment when the raw offsets are absent.
                     $start = self::asOptInt($song['start_offset'] ?? null) ?? 0;
                     $end = self::asOptInt($song['end_offset'] ?? null) ?? 0;
-                    $song['start_seconds'] = $base + $start / 1000;
-                    $song['end_seconds'] = $base + $end / 1000;
+                    // Add whole milliseconds and divide once: 24 + 9.02 is
+                    // 33.019999999999996, 33020 / 1000 is 33.02.
+                    $baseMs = round($base * 1000);
+                    $song['start_seconds'] = ($baseMs + $start) / 1000;
+                    $song['end_seconds'] = ($baseMs + $end) / 1000;
                 }
                 $out[] = new EnterpriseMatch($song);
             }

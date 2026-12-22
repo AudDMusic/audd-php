@@ -81,12 +81,17 @@ final class HttpClient
      * POST application/x-www-form-urlencoded with api_token always injected.
      *
      * @param array<string, scalar> $data
+     * @param bool                  $sendOnce See {@see self::curlOptions()}.
      */
-    public function postForm(string $url, array $data, ?float $perCallTimeout = null): HttpResponse
-    {
+    public function postForm(
+        string $url,
+        array $data,
+        ?float $perCallTimeout = null,
+        bool $sendOnce = false,
+    ): HttpResponse {
         $full = $data;
         $full['api_token'] = $this->apiToken;
-        $options = $this->baseOptions($perCallTimeout);
+        $options = $this->baseOptions($perCallTimeout, $sendOnce);
         $options[RequestOptions::FORM_PARAMS] = $full;
 
         return $this->execute('POST', $url, $options);
@@ -97,12 +102,14 @@ final class HttpClient
      *
      * @param array<string, scalar>      $data
      * @param list<array<string, mixed>> $files Multipart parts already shaped for Guzzle.
+     * @param bool                       $sendOnce See {@see self::curlOptions()}.
      */
     public function postMultipart(
         string $url,
         array $data,
         array $files,
         ?float $perCallTimeout = null,
+        bool $sendOnce = false,
     ): HttpResponse {
         $multipart = [];
         foreach ($data as $name => $value) {
@@ -113,7 +120,7 @@ final class HttpClient
             $multipart[] = $part;
         }
 
-        $options = $this->baseOptions($perCallTimeout);
+        $options = $this->baseOptions($perCallTimeout, $sendOnce);
         $options[RequestOptions::MULTIPART] = $multipart;
 
         return $this->execute('POST', $url, $options);
@@ -190,7 +197,7 @@ final class HttpClient
     /**
      * @return array<string, mixed>
      */
-    private function baseOptions(?float $perCallTimeout): array
+    private function baseOptions(?float $perCallTimeout, bool $sendOnce = false): array
     {
         $readTimeout = $perCallTimeout ?? $this->readTimeout;
         $options = [
@@ -199,7 +206,7 @@ final class HttpClient
             RequestOptions::READ_TIMEOUT => $readTimeout,
             'headers' => ['User-Agent' => Version::userAgent()],
         ];
-        $curl = $this->curlOptions($readTimeout);
+        $curl = $this->curlOptions($readTimeout, $sendOnce);
         if ($curl !== []) {
             $options['curl'] = $curl;
         }
@@ -212,9 +219,13 @@ final class HttpClient
      * Guzzle client was configured with (a per-request `curl` array replaces
      * the client's, so they are merged back in here).
      *
+     * `$sendOnce` opens a new connection for the request. On a connection it
+     * had kept open, cURL sends the request a second time by itself when the
+     * connection closes before the answer.
+     *
      * @return array<int, mixed>
      */
-    private function curlOptions(float $readTimeout): array
+    private function curlOptions(float $readTimeout, bool $sendOnce): array
     {
         if (!\extension_loaded('curl')) {
             return [];
@@ -223,6 +234,9 @@ final class HttpClient
         if ($readTimeout > 0) {
             $curl[CURLOPT_LOW_SPEED_LIMIT] = 1;
             $curl[CURLOPT_LOW_SPEED_TIME] = max(1, (int) ceil($readTimeout));
+        }
+        if ($sendOnce) {
+            $curl[CURLOPT_FRESH_CONNECT] = true;
         }
         // TCP keepalive defense for long-running enterprise uploads.
         if ($this->readTimeout > 120) {

@@ -58,7 +58,8 @@ final class CustomCatalog
         $do = function () use ($reopen, $audioId): \AudD\Internal\HttpResponse {
             [$data, $files] = $reopen();
             $data['audio_id'] = (string) $audioId;
-            return $this->http->postMultipart(self::UPLOAD_URL, $data, $files ?? []);
+            $sendOnce = $this->retryPolicy->sendsOnce();
+            return $this->http->postMultipart(self::UPLOAD_URL, $data, $files ?? [], sendOnce: $sendOnce);
         };
 
         try {
