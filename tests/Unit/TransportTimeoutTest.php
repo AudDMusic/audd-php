@@ -9,12 +9,15 @@ use AudD\Errors\AudDConnectionException;
 use AudD\Internal\HttpClient;
 use AudD\Internal\Retry;
 use AudD\Internal\RetryClass;
+use AudD\Internal\Source;
 use AudD\LongpollPoll;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\TransferException;
 use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Middleware;
 use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Psr7\Response;
+use GuzzleHttp\Psr7\Uri;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
 
@@ -71,6 +74,29 @@ final class TransportTimeoutTest extends TestCase
             self::assertStringContainsString('cURL error 28', $e->getMessage());
         }
         self::assertLessThan(4.0, microtime(true) - $started);
+    }
+
+    public function testAFileIsSentOnceWhenTheAnswerDoesNotComeInTime(): void
+    {
+        $stack = HandlerStack::create();
+        $stack->push(Middleware::mapRequest(
+            fn (RequestInterface $r) => $r->withUri(new Uri("http://{$this->address}/")),
+        ));
+        $audd = new AudD(apiToken: 'test', backoffFactor: 0.001, httpClient: new Client(['handler' => $stack]));
+        try {
+            $audd->recognize(Source::bytes('audio'), timeout: 1);
+            self::fail('expected a timeout');
+        } catch (AudDConnectionException $e) {
+            self::assertStringContainsString('cURL error 28', $e->getMessage());
+        }
+
+        self::assertIsResource($this->server);
+        $connections = [];
+        while (($connection = @stream_socket_accept($this->server, 0)) !== false) {
+            $connections[] = $connection;
+        }
+        self::assertCount(1, $connections);
+        self::assertStringContainsString('audio', (string) fread($connections[0], 65536));
     }
 
     public function testInjectedClientCurlOptionsAreKept(): void

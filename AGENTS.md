@@ -17,10 +17,10 @@ This repository is the official PHP SDK for the AudD music recognition API, publ
 
 ## Commands
 
-What CI runs (`.github/workflows/ci.yml`, PHP 8.1 to 8.4; PHPStan on 8.3):
+What CI runs (`.github/workflows/ci.yml`, PHP 8.1 to 8.4, each with Guzzle 7 and Guzzle 8; PHPStan on 8.3):
 
 ```sh
-composer install --prefer-dist --no-progress
+composer update --prefer-dist --no-progress --with "guzzlehttp/guzzle:^8"
 composer stan
 composer test
 ```

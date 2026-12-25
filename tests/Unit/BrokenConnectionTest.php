@@ -16,8 +16,9 @@ use Psr\Http\Message\RequestInterface;
 
 /**
  * How often a file is sent when the server receives it whole and then closes
- * the connection without an answer. The connections are real, to a server on
- * this machine, so the errors are the ones cURL reports.
+ * the connection without an answer, and when there is no connection at all. The
+ * connections are real, to a server on this machine, so the errors are the ones
+ * cURL and Guzzle report.
  */
 final class BrokenConnectionTest extends TestCase
 {
@@ -47,6 +48,19 @@ final class BrokenConnectionTest extends TestCase
         $audd = $this->clientForAServerThatAnswers(0);
         $this->assertConnectionException(static fn () => $audd->recognize(Source::bytes('audio')));
         self::assertSame(1, $this->requestsReceived());
+    }
+
+    public function testRecognizeTriesAgainWhenItCannotConnect(): void
+    {
+        $attempts = 0;
+        $stack = HandlerStack::create();
+        $stack->push(Middleware::mapRequest(static function (RequestInterface $r) use (&$attempts) {
+            $attempts++;
+            return $r->withUri(new Uri('http://127.0.0.1:1/')); // nothing listens there
+        }));
+        $audd = new AudD(apiToken: 'test', backoffFactor: 0.001, httpClient: new Client(['handler' => $stack]));
+        $this->assertConnectionException(static fn () => $audd->recognize(Source::bytes('audio')));
+        self::assertSame(3, $attempts);
     }
 
     public function testStreamsListIsSentAgain(): void

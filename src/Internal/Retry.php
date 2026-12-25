@@ -116,13 +116,17 @@ final class Retry
 
     /**
      * Whether the failure came before the first byte of the request was sent.
-     * Guzzle's ConnectException alone doesn't say so: it also reports a server
-     * that closed the connection after the upload, and a timeout while waiting
-     * for the answer. cURL counts the bytes it sent. Without that number (a
-     * handler that isn't cURL) the server may have received the request.
+     * From Guzzle 8 on, that is what a ConnectException means. In Guzzle 7 it
+     * also reports a server that closed the connection after the upload, and a
+     * timeout while waiting for the answer. There, cURL counts the bytes it
+     * sent. Without that number (a handler that isn't cURL) the server may have
+     * received the request.
      */
     private static function sentNothing(ConnectException $exc): bool
     {
+        if (!method_exists($exc, 'getHandlerContext')) { // Guzzle 8
+            return true;
+        }
         $bytesSent = $exc->getHandlerContext()['request_size'] ?? null;
 
         return is_numeric($bytesSent) && (float) $bytesSent === 0.0;

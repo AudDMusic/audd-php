@@ -182,7 +182,7 @@ final class HttpClient
             return;
         }
         $this->closed = true;
-        // Guzzle 7 has no explicit close; dropping the reference is enough.
+        // Guzzle's client has no explicit close; dropping the reference is enough.
         // PSR-18 has no Closeable concept either. We mark closed so __destruct
         // doesn't double-act.
     }
