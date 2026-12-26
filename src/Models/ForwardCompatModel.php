@@ -39,8 +39,8 @@ abstract class ForwardCompatModel
     /**
      * Forward-compat magic getter: undeclared property access falls through to extras.
      *
-     * If the API later adds a field this SDK doesn't know about, users can
-     * still access it as `$result->newField` without waiting for an SDK release.
+     * A field outside the typed surface can be read as a property, too:
+     * `$result->genre` is the same as `$result->extras['genre']`.
      *
      * @return mixed
      */

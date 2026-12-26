@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace AudD\Models;
 
 /**
- * One candidate song in a stream-callback recognition match. Almost every
- * match has exactly one Song; multiple candidates only appear when the same
- * fingerprint resolves to several near-identical catalog records.
+ * One candidate song in a stream-callback recognition match. The match's
+ * `song` is the top match; its `alternatives` are other candidates for the
+ * same play.
  */
 final class StreamCallbackSong extends ForwardCompatModel
 {

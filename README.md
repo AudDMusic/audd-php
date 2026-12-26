@@ -126,7 +126,7 @@ $genre = $result->extras['genre'] ?? null;
 $artwork = $result->apple_music->extras['artwork'] ?? null;
 ```
 
-Magic property access falls through to `extras` too — `$result->genre` returns the same value as `$result->extras['genre']`. Per-account custom fields and beta API responses surface here.
+Magic property access falls through to `extras` too — `$result->genre` returns the same value as `$result->extras['genre']`. Per-account custom fields show up here.
 
 For sending arbitrary form fields the typed parameters don't cover, pass `extra_parameters`:
 
