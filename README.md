@@ -13,10 +13,8 @@ The API itself is so simple that it can easily be used even without an SDK: [doc
 ## Quickstart
 
 ```bash
-composer require audd/audd:^1.5.19
+composer require audd/audd:^1.6.0
 ```
-
-This version works with Guzzle 7. A new Laravel app already has Guzzle 8: add `-W` to the command there, and Composer installs Guzzle 7 instead.
 
 Get your API token at [dashboard.audd.io](https://dashboard.audd.io). The first 300 requests are free.
 
@@ -240,12 +238,12 @@ If the client you inject is a Guzzle client, the SDK passes its timeouts as per-
 
 | Class         | Endpoints                                                    | Retried on                                                                              |
 |---------------|--------------------------------------------------------------|-----------------------------------------------------------------------------------------|
-| `RECOGNITION` | `recognize`, `recognizeEnterprise`, `advanced->*`            | connection errors, and 5xx responses                                                    |
+| `RECOGNITION` | `recognize`, `recognizeEnterprise`, `advanced->*`            | failures to connect (DNS, TCP, TLS), and 5xx responses                                  |
 | `READ`        | `streams->list`, `streams->getCallbackUrl`, longpoll         | any network error, plus 408, 429, and 5xx                                               |
-| `MUTATING`    | `streams->setCallbackUrl`, `streams->add`, `streams->delete` | connection errors — never 5xx (the change may already have been applied)                |
+| `MUTATING`    | `streams->setCallbackUrl`, `streams->add`, `streams->delete` | failures to connect — never 5xx (the change may already have been applied)              |
 | `NONE`        | `customCatalog->add`                                         | never retried automatically: check the error before sending it again (an upload to an `audio_id` that already holds a song replaces it) |
 
-A recognition that times out after the connection was made isn't sent again, because the server may already have the audio. A connection can also break after the audio was sent, and a 5xx response arrives after the upload, so a retry can send the audio again. With `maxRetries: 1`, the SDK makes one attempt per call.
+A recognition that times out, or whose connection breaks after the request was sent, isn't sent again, because the server may already have the audio. A 5xx response arrives after the upload, so each retry sends the audio again. If a connection that was kept open from an earlier call turns out to be closed, cURL itself sends a `recognize` request once more, on a new connection. With `maxRetries: 1`, every call is sent once.
 
 **Inspection.** Pass an `onEvent` closure to receive an `AudDEvent` for every request / response / exception — useful for metrics, distributed tracing, or attaching `requestId` to your application logs. Events never carry the api_token or request bytes; exceptions raised from the hook are swallowed and routed through the PSR-3 logger at `debug` level so observability can't break the request path.
 
