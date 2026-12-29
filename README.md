@@ -13,10 +13,8 @@ The API itself is so simple that it can easily be used even without an SDK: [doc
 ## Quickstart
 
 ```bash
-composer require audd/audd:^1.5.19
+composer require audd/audd:^1.6.0
 ```
-
-This version works with Guzzle 7. A new Laravel app already has Guzzle 8: add `-W` to the command there, and Composer installs Guzzle 7 instead.
 
 Get your API token at [dashboard.audd.io](https://dashboard.audd.io). The first 300 requests are free.
 
@@ -154,10 +152,10 @@ AudDException                          (base)
     ├── AudDQuotaException              902
     ├── AudDSubscriptionException       904 / 905
     │   └── AudDCustomCatalogAccessException  904 from customCatalog
-    ├── AudDInvalidRequestException     50 / 51 / 600 / 601 / 602 / 700–702 / 906
+    ├── AudDInvalidRequestException     50 / 51 / 600 / 601 / 602 / 612 / 700–702 / 906
     ├── AudDInvalidAudioException       300 / 400 / 500
     ├── AudDStreamLimitException        610
-    ├── AudDRateLimitException          611
+    ├── AudDRateLimitException          611 / 613
     ├── AudDNotReleasedException        907
     ├── AudDBlockedException            19 / 31337
     ├── AudDNeedsUpdateException        20
@@ -234,18 +232,18 @@ $audd = new AudD(
 
 **Custom HTTP client.** `httpClient` accepts any `Psr\Http\Client\ClientInterface`. Inject a configured Guzzle client, a Symfony PSR-18 adapter, or your own transport to add proxies, mTLS, custom CA bundles, or shared connection pools.
 
-If the client you inject is a Guzzle client, the SDK passes its timeouts as per-request options, so the `timeout:` argument and the built-in enterprise defaults still apply. Any other PSR-18 client has no channel for per-request timeouts — configure connect/read timeouts on that client directly, and for long enterprise uploads give it a generous read timeout, up to an hour, when you build it.
+If the client you inject is a Guzzle client, the SDK passes its timeouts as per-request options, so the `timeout:` argument and the built-in enterprise defaults still apply. Any other PSR-18 client has no channel for per-request timeouts — configure connect/read timeouts on that client directly, and for long enterprise uploads give it a generous read timeout, up to an hour, when you build it. For [airplay reports](#past-plays-and-airplay-reports), it needs at least 150 seconds.
 
 **Retries.** Calls are classified by cost and retried accordingly:
 
 | Class         | Endpoints                                                    | Retried on                                                                              |
 |---------------|--------------------------------------------------------------|-----------------------------------------------------------------------------------------|
-| `RECOGNITION` | `recognize`, `recognizeEnterprise`, `advanced->*`            | connection errors, and 5xx responses                                                    |
-| `READ`        | `streams->list`, `streams->getCallbackUrl`, longpoll         | any network error, plus 408, 429, and 5xx                                               |
-| `MUTATING`    | `streams->setCallbackUrl`, `streams->add`, `streams->delete` | connection errors — never 5xx (the change may already have been applied)                |
+| `RECOGNITION` | `recognize`, `recognizeEnterprise`, `advanced->*`            | failures to connect (DNS, TCP, TLS), and 5xx responses                                  |
+| `READ`        | `streams->list`, `streams->getCallbackUrl`, past plays, airplay reports, longpoll | any network error, plus 408, 429, and 5xx                                               |
+| `MUTATING`    | `streams->setCallbackUrl`, `streams->add`, `streams->delete` | failures to connect — never 5xx (the change may already have been applied)              |
 | `NONE`        | `customCatalog->add`                                         | never retried automatically: check the error before sending it again (an upload to an `audio_id` that already holds a song replaces it) |
 
-A recognition that times out after the connection was made isn't sent again, because the server may already have the audio. A connection can also break after the audio was sent, and a 5xx response arrives after the upload, so a retry can send the audio again. With `maxRetries: 1`, the SDK makes one attempt per call.
+A recognition that times out, or whose connection breaks after the request was sent, isn't sent again, because the server may already have the audio. A 5xx response arrives after the upload, so each retry sends the audio again. If a connection that was kept open from an earlier call turns out to be closed, cURL itself sends a `recognize` request once more, on a new connection. With `maxRetries: 1`, every call is sent once.
 
 **Inspection.** Pass an `onEvent` closure to receive an `AudDEvent` for every request / response / exception — useful for metrics, distributed tracing, or attaching `requestId` to your application logs. Events never carry the api_token or request bytes; exceptions raised from the hook are swallowed and routed through the PSR-3 logger at `debug` level so observability can't break the request path.
 
@@ -263,11 +261,11 @@ $audd = new AudD(
 );
 ```
 
-**Timeouts.** Defaults are 30s connect / 60s read for standard endpoints, and 30s connect / 1 hour read for the enterprise endpoint (which can legitimately process multi-hour files). The read timeout is how long a request may go without receiving data. Override it per call with `timeout:` (seconds).
+**Timeouts.** Defaults are 30s connect / 60s read for standard endpoints (90s for [past plays](#past-plays-and-airplay-reports), 150s for airplay reports), and 30s connect / 1 hour read for the enterprise endpoint (which can legitimately process multi-hour files). The read timeout is how long a request may go without receiving data. Override it per call with `timeout:` (seconds).
 
 ## Streams
 
-Real-time recognition off radio streams, broadcast feeds, and any other long-running URL. Configure once, then either receive callbacks on your server or poll for events.
+Real-time recognition off radio streams, broadcast feeds, and any other long-running URL. Configure once, then receive callbacks on your server, poll for events, or [read the plays later](#past-plays-and-airplay-reports).
 
 ```php
 $audd->streams()->setCallbackUrl('https://your.server/audd-callback');
@@ -361,6 +359,40 @@ $poll->onMatch(fn ($m) => print_r($m));
 $poll->onError(fn ($e) => fwrite(STDERR, $e->getMessage()));
 $poll->run();
 ```
+
+### Past plays and airplay reports
+
+AudD stores the plays of your streams for 13 months, so you can also read them later, without a server of your own. `plays()` goes through all the plays in a time range:
+
+```php
+$start = new DateTimeImmutable('2026-12-20 UTC');
+$end = $start->modify('+7 days');
+
+foreach ($audd->streams()->plays(42, fromTime: $start, toTime: $end) as $play) {
+    echo $play->timestamp, ' ', $play->song->artist, ' — ', $play->song->title, "\n";
+}
+```
+
+A play has everything that a match from a callback has, and also a `play_id` and a `start_time`. Leave out the `radioId` to get the plays of all your streams, or pass an array of IDs. Without times, you get the last 24 hours. `playsPage()` returns a single page with a `next_cursor`, for example for a web page with a "Next" button.
+
+`report()` counts the plays of each song:
+
+```php
+foreach ($audd->streams()->report($start, $end, groupBy: 'song') as $row) {
+    echo $row->plays, ' ', $row->artist, ' — ', $row->title, "\n";
+}
+```
+
+Without `groupBy`, there's a row for each stream, song and day. The days are in UTC, or in the time zone that you set as `timezone`, for example `Europe/Berlin`. If you set one, let the report begin and end at midnight there, too: otherwise, the first and the last day aren't complete.
+
+`reportFile()` gets the report as a CSV or Excel file:
+
+```php
+$file = $audd->streams()->reportFile($start, $end, format: 'xlsx');
+file_put_contents($file->filename, $file->content);
+```
+
+A report can cover up to 92 days, and `plays()` any number of days. The first stored plays are from December 19, 2026, and plays are stored only while your account has a callback URL (`https://audd.tech/empty/` is enough). The [docs](https://docs.audd.io/streams#past-plays-and-airplay-reports) have all the fields.
 
 ## Custom catalog (advanced)
 
