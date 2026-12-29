@@ -357,6 +357,8 @@ final class HttpClient
             httpStatus: $resp->getStatusCode(),
             requestId: $requestId,
             rawText: $body,
+            contentType: strtolower(trim(explode(';', $resp->getHeaderLine('Content-Type'))[0])),
+            contentDisposition: $resp->getHeaderLine('Content-Disposition'),
         );
     }
 

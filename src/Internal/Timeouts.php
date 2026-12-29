@@ -19,4 +19,8 @@ final class Timeouts
 
     public const LONGPOLL_CONNECT = 10.0;
     public const LONGPOLL_READ = 120.0;
+
+    /** The API gives up after 1 minute for stored plays and after 2 minutes for a report. */
+    public const PLAYS_READ = 90.0;
+    public const REPORT_READ = 150.0;
 }

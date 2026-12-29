@@ -11,10 +11,12 @@ namespace AudD\Models;
  * live in `$alternatives`. Alternatives may have different `artist`/`title`
  * from the top song — they typically represent variant catalog releases or
  * near-duplicate fingerprints that resolved to multiple records.
+ *
+ * Not final: StreamPlay extends this.
  */
-final class StreamCallbackMatch extends ForwardCompatModel
+class StreamCallbackMatch extends ForwardCompatModel
 {
-    private const KNOWN = ['radio_id', 'timestamp', 'play_length', 'results'];
+    protected const KNOWN = ['radio_id', 'timestamp', 'play_length', 'results'];
 
     public readonly int $radio_id;
     public readonly ?string $timestamp;
@@ -56,6 +58,6 @@ final class StreamCallbackMatch extends ForwardCompatModel
         }
         $this->song = $songs[0];
         $this->alternatives = array_slice($songs, 1);
-        parent::__construct(self::extractExtras($payload, self::KNOWN), $payload);
+        parent::__construct(self::extractExtras($payload, static::KNOWN), $payload);
     }
 }

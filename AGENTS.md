@@ -6,7 +6,7 @@ This repository is the official PHP SDK for the AudD music recognition API, publ
 
 - `src/AudD.php`: the client (`recognize`, `recognizeEnterprise`, the `streams`, `customCatalog` and `advanced` namespaces)
 - `src/Models/`: response models; `src/Errors/`: the `AudDException` hierarchy and `ErrorMapping.php`
-- `src/Streams.php`, `LongpollConsumer.php`, `LongpollPoll.php`: streams and longpoll
+- `src/Streams.php`, `LongpollConsumer.php`, `LongpollPoll.php`: streams, stored plays and airplay reports, longpoll
 - `src/CustomCatalog.php`, `Advanced.php`, `Helpers.php`, `AudDEvent.php`: custom catalog, the `advanced` namespace, helpers, `onEvent`
 - `src/Internal/`: transport (`HttpClient.php`, `ResponseDecoder.php`), retries (`Retry.php`, `RetryClass.php`), source handling
 - `src/Version.php`: `Version::VERSION`

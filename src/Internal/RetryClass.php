@@ -7,8 +7,8 @@ namespace AudD\Internal;
 /**
  * Cost-aware retry policy.
  *
- * READ        — idempotent reads (streams.list, getCallbackUrl): retry on
- *               408/429/5xx + any connection error.
+ * READ        — idempotent reads (streams.list, getCallbackUrl, stored plays
+ *               and reports): retry on 408/429/5xx + any connection error.
  * RECOGNITION — recognize, recognize_enterprise, advanced.find_lyrics: retry
  *               on pre-upload connection failures + 5xx. DO NOT retry on
  *               read-timeout-after-upload (cost protection — server may have

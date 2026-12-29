@@ -8,6 +8,9 @@ use AudD\AudD;
 use AudD\Errors\AudDSerializationException;
 use AudD\Models\EnterpriseMatch;
 use AudD\Models\RecognitionResult;
+use AudD\Models\StreamPlay;
+use AudD\Models\StreamPlaysPage;
+use AudD\Models\StreamReportRow;
 use AudD\Streams;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
@@ -236,5 +239,53 @@ final class ResponseToleranceTest extends TestCase
         self::assertNotNull($event->match);
         self::assertNull($event->match->song->score);
         self::assertSame('A', $event->match->song->artist);
+    }
+
+    public function testStoredPlayFieldsOfTheWrongType(): void
+    {
+        $play = new StreamPlay([
+            'play_id' => 5, 'start_time' => '1797762703', 'radio_id' => '7', 'timestamp' => 1, 'play_length' => 'long',
+            'results' => ['no song', ['score' => '87', 'artist' => 50, 'title' => ['x']]], 'new_field' => ['a' => 1],
+        ]);
+        self::assertSame('5', $play->play_id);
+        self::assertSame(1797762703, $play->start_time);
+        self::assertSame(7, $play->radio_id);
+        self::assertSame('1', $play->timestamp);
+        self::assertNull($play->play_length);
+        self::assertSame(87, $play->song->score);
+        self::assertSame('50', $play->song->artist);
+        self::assertSame('', $play->song->title);
+        self::assertSame([], $play->alternatives);
+        self::assertSame(['new_field' => ['a' => 1]], $play->extras);
+
+        $play = new StreamPlay(['play_id' => ['x'], 'start_time' => 'soon', 'results' => 'none']);
+        self::assertNull($play->play_id);
+        self::assertNull($play->start_time);
+        self::assertSame('', $play->song->artist);
+
+        $page = new StreamPlaysPage(['plays' => [], 'next_cursor' => 7, 'new_field' => 1]);
+        self::assertSame('7', $page->next_cursor);
+        self::assertSame(['new_field' => 1], $page->extras);
+    }
+
+    public function testReportRowFieldsOfTheWrongType(): void
+    {
+        $row = new StreamReportRow([
+            'radio_id' => '7', 'date' => 20261220, 'artist' => 50, 'title' => ['x'], 'album' => null, 'label' => true,
+            'isrc' => 1, 'upc' => 886447859193, 'audio_id' => '146', 'plays' => '3', 'play_length' => null, 'new_field' => 1,
+        ]);
+        self::assertSame(7, $row->radio_id);
+        self::assertSame('20261220', $row->date);
+        self::assertSame(['50', '', '', '1'], [$row->artist, $row->title, $row->album, $row->label]);
+        self::assertSame(['1', '886447859193'], [$row->isrc, $row->upc]);
+        self::assertSame([146, 3, 0], [$row->audio_id, $row->plays, $row->play_length]);
+        self::assertSame(['new_field' => 1], $row->extras);
+
+        $row = new StreamReportRow(['plays' => 'many']);
+        self::assertNull($row->radio_id);
+        self::assertNull($row->date);
+        self::assertNull($row->audio_id);
+        self::assertSame(['', '', '', ''], [$row->artist, $row->title, $row->album, $row->label]);
+        self::assertSame(['', '', 0, 0], [$row->isrc, $row->upc, $row->plays, $row->play_length]);
     }
 }
