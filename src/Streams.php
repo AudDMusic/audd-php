@@ -326,7 +326,7 @@ final class Streams
      * One page of the plays of your streams. `plays()` gets all the pages.
      *
      * For the next page, pass `cursor: $page->next_cursor`. The time range can
-     * be up to 92 days long here.
+     * be up to 93 days long here.
      *
      * @param int|string|array<int|string>|null $radioId
      * @param 'asc'|'desc'|null                 $order
@@ -362,7 +362,7 @@ final class Streams
      *                                                    later: a date object, or seconds since
      *                                                    1970.
      * @param \DateTimeInterface|int            $toTime   Plays that started before this moment.
-     *                                                    The range can be up to 92 days long.
+     *                                                    The range can be up to 93 days long.
      * @param int|string|array<int|string>|null $radioId  One stream or several. All of your
      *                                                    streams by default.
      * @param string|array<string>|null         $groupBy  `stream,song,day` (default),
@@ -640,7 +640,7 @@ final class Streams
 
     /**
      * The ranges to ask for one after another, in the order of the plays. One
-     * request can ask for at most 92 days. The parts of a longer range are a
+     * request can ask for at most 93 days. The parts of a longer range are a
      * bit shorter, so a clock that is wrong by some hours doesn't matter.
      *
      * @return list<array{int|null, int|null}>

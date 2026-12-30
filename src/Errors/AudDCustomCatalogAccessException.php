@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AudD\Errors;
 
 /**
- * 904 raised specifically from custom_catalog.* — overridden message that
+ * 904 / 905 raised specifically from custom_catalog.* — overridden message that
  * makes the not-for-recognition framing unambiguous.
  */
 final class AudDCustomCatalogAccessException extends AudDSubscriptionException
@@ -27,7 +27,7 @@ final class AudDCustomCatalogAccessException extends AudDSubscriptionException
         mixed $rawResponse = null,
     ) {
         $this->serverMessage = $serverMessage;
-        $message = "Adding songs to your custom catalog requires enterprise access that isn't "
+        $message = "Using a custom catalog requires enterprise access that isn't "
             . "enabled on your account.\n\n"
             . 'Note: the custom-catalog endpoint is for adding songs to your private '
             . 'fingerprint database, not for music recognition. If you intended to '

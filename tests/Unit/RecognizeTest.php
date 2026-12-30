@@ -48,6 +48,24 @@ final class RecognizeTest extends TestCase
         self::assertNull($audd->recognize('https://x.mp3'));
     }
 
+    /** With `all=true`, a custom catalog returns a list: the first match counts. */
+    public function testRecognizeTakesTheFirstOfSeveralMatches(): void
+    {
+        $lists = [
+            [[['score' => 100, 'timecode' => '01:03', 'audio_id' => 51885], ['score' => 90, 'audio_id' => 7]], 51885],
+            [[], null],
+            [['?'], null],
+            [[[]], null],
+        ];
+        foreach ($lists as [$list, $expected]) {
+            $mock = new MockHttp();
+            $mock->handler->append(MockHttp::jsonResponse(200, ['status' => 'success', 'result' => $list]));
+            $audd = new AudD(apiToken: 'test', httpClient: $mock->buildClient());
+            $result = $audd->recognize('https://x.mp3', extra_parameters: ['all' => 'true']);
+            self::assertSame($expected, $result?->audio_id);
+        }
+    }
+
     public function testRecognizeCustomMatch(): void
     {
         $mock = new MockHttp();

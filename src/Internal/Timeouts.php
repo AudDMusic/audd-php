@@ -23,4 +23,7 @@ final class Timeouts
     /** The API gives up after 1 minute for stored plays and after 2 minutes for a report. */
     public const PLAYS_READ = 90.0;
     public const REPORT_READ = 150.0;
+
+    /** The API can take 1 minute to add a song to a custom catalog. */
+    public const CATALOG_READ = 90.0;
 }

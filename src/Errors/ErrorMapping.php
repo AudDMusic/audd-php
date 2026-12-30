@@ -24,7 +24,7 @@ final class ErrorMapping
             50, 51, 600, 601, 602, 612, 700, 701, 702, 906 => AudDInvalidRequestException::class,
             300, 400, 500 => AudDInvalidAudioException::class,
             610 => AudDStreamLimitException::class,
-            611, 613 => AudDRateLimitException::class,
+            611, 613, 614 => AudDRateLimitException::class,
             907 => AudDNotReleasedException::class,
             19, 31337 => AudDBlockedException::class,
             20 => AudDNeedsUpdateException::class,

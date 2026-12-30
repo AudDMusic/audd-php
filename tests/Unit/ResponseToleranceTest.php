@@ -104,7 +104,7 @@ final class ResponseToleranceTest extends TestCase
     public static function resultsOfTheWrongKind(): iterable
     {
         yield 'an empty list' => ['[]'];
-        yield 'a list' => ['[{"title":"T"}]'];
+        yield 'a list without a song' => ['["T"]'];
         yield 'text' => ['"x"'];
         yield 'a number' => ['7'];
         yield 'true' => ['true'];

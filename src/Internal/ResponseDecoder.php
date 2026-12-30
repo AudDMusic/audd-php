@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AudD\Internal;
 
+use AudD\Errors\AudDInvalidAudioException;
 use AudD\Errors\AudDSerializationException;
 use AudD\Errors\AudDServerException;
 use AudD\Errors\ErrorMapping;
@@ -11,7 +12,8 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Shared response decoder. Distinguishes:
- *   - HTTP non-2xx + non-JSON body → AudDServerException (preserves status)
+ *   - HTTP non-2xx + non-JSON body → AudDServerException (preserves status), or
+ *     AudDInvalidAudioException if an upload to a custom catalog is too large
  *   - HTTP 2xx + non-JSON body     → AudDSerializationException
  *   - top-level `warning` object (e.g. code 51 on a success body) → PSR-3
  *     warning, plus E_USER_DEPRECATED for code 51; the body is otherwise untouched
@@ -24,6 +26,7 @@ use Psr\Log\LoggerInterface;
 final class ResponseDecoder
 {
     private const HTTP_CLIENT_ERROR_FLOOR = 400;
+    private const HTTP_TOO_LARGE = 413;
     public const DEPRECATED_PARAMS_CODE = 51;
 
     /**
@@ -37,6 +40,16 @@ final class ResponseDecoder
         $body = $resp->jsonBody;
 
         if (!is_array($body) || !self::isAssoc($body)) {
+            if ($customCatalogContext && $resp->httpStatus === self::HTTP_TOO_LARGE) {
+                throw new AudDInvalidAudioException(
+                    errorCode: 0,
+                    apiMessage: 'HTTP 413: the file is too large to upload. '
+                        . 'Pass its URL instead, and our server downloads it',
+                    httpStatus: $resp->httpStatus,
+                    requestId: $resp->requestId,
+                    rawResponse: $resp->rawText,
+                );
+            }
             if ($resp->httpStatus >= self::HTTP_CLIENT_ERROR_FLOOR) {
                 throw new AudDServerException(
                     errorCode: 0,

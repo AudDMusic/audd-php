@@ -219,6 +219,8 @@ final class AudD
         return $this->customCatalogNamespace ??= new CustomCatalog(
             $this->http,
             $this->noRetryPolicy(),
+            $this->readPolicy(),
+            $this->mutatingPolicy(),
         );
     }
 
@@ -312,6 +314,10 @@ final class AudD
         $body = ResponseDecoder::decodeOrThrow($resp, logger: $this->logger);
         $result = $body['result'] ?? null;
         // A song is a JSON object; json_decode turns that into an array that isn't a list.
+        // A list has all the matches in a custom catalog (`all=true`): the first one counts.
+        if (is_array($result) && array_is_list($result)) {
+            $result = $result[0] ?? null;
+        }
         if (!is_array($result) || array_is_list($result)) {
             return null;
         }

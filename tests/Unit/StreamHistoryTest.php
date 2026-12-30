@@ -622,7 +622,7 @@ final class StreamHistoryTest extends TestCase
     {
         $tooLong = MockHttp::jsonResponse(200, ['status' => 'error', 'error' => [
             'error_code' => 612,
-            'error_message' => 'Getting stream plays failed: from `from_time` to `to_time` can be at most 92 days.',
+            'error_message' => 'Getting stream plays failed: from `from_time` to `to_time` can be at most 93 days.',
         ]], ['Content-Type' => 'application/json; charset=utf-8']);
         $streams = $this->audd($tooLong, $tooLong, $tooLong, $tooLong)->streams();
         $calls = [
@@ -637,7 +637,7 @@ final class StreamHistoryTest extends TestCase
                 self::fail('expected an AudDInvalidRequestException');
             } catch (AudDInvalidRequestException $e) {
                 self::assertSame(612, $e->errorCode);
-                self::assertStringContainsString('at most 92 days', $e->apiMessage);
+                self::assertStringContainsString('at most 93 days', $e->apiMessage);
             }
         }
         self::assertCount(4, $this->mock->history); // only plays() splits a long range

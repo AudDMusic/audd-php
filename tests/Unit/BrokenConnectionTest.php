@@ -86,6 +86,14 @@ final class BrokenConnectionTest extends TestCase
         self::assertSame(2, $this->requestsReceived());
     }
 
+    public function testCustomCatalogDeleteIsSentOnceWhenTheConnectionWasKeptOpen(): void
+    {
+        $audd = $this->clientForAServerThatAnswers(1);
+        $audd->customCatalog()->delete(1);
+        $this->assertConnectionException(static fn () => $audd->customCatalog()->delete(2));
+        self::assertSame(2, $this->requestsReceived());
+    }
+
     public function testStreamsDeleteIsSentOnceWhenTheConnectionWasKeptOpen(): void
     {
         $audd = $this->clientForAServerThatAnswers(1);
