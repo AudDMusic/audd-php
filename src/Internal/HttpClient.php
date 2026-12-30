@@ -7,6 +7,7 @@ namespace AudD\Internal;
 use AudD\Errors\AudDConnectionException;
 use AudD\Version;
 use GuzzleHttp\Client as GuzzleClient;
+use GuzzleHttp\ClientInterface as GuzzleClientInterface;
 use GuzzleHttp\Exception\TransferException;
 use GuzzleHttp\Handler\CurlMultiHandler;
 use GuzzleHttp\HandlerStack;
@@ -32,8 +33,9 @@ use Psr\Http\Message\StreamInterface;
  * Timeouts: every request carries `connect_timeout` and `read_timeout`. The
  * read timeout is how long the transfer may go without receiving data. Guzzle's
  * cURL handler ignores `read_timeout`, so the same limit is also sent as cURL's
- * low-speed limit (abort when under 1 byte/s for that many seconds). Both reach
- * an injected Guzzle client as per-request options; `curl` options configured on
+ * low-speed limit (abort when under 1 byte/s for that many seconds). Without
+ * cURL, see {@see self::phpStreamsNeedTimeout()}. All of them reach an injected
+ * Guzzle client as per-request options; `curl` options configured on
  * that client are kept and win on collision. A non-Guzzle PSR-18 client has no
  * per-request timeout channel and uses its own settings.
  *
@@ -206,11 +208,39 @@ final class HttpClient
             RequestOptions::READ_TIMEOUT => $readTimeout,
             'headers' => ['User-Agent' => Version::userAgent()],
         ];
+        if ($readTimeout > 0 && $this->phpStreamsNeedTimeout()) {
+            $options[RequestOptions::TIMEOUT] = $readTimeout;
+        }
         $curl = $this->curlOptions($readTimeout, $sendOnce);
         if ($curl !== []) {
             $options['curl'] = $curl;
         }
         return $options;
+    }
+
+    /**
+     * When PHP doesn't have cURL, Guzzle uses PHP's own streams. Guzzle 7 only
+     * applies `read_timeout` to them after the answer has begun. Until then,
+     * PHP waits for `default_socket_timeout`, which is 60 seconds by default,
+     * and that is too short for a long file. `timeout` replaces this limit.
+     *
+     * From Guzzle 8 on, `read_timeout` is enough, and `timeout` is a limit for
+     * the whole request. The `timeout` of an injected Guzzle client is kept.
+     */
+    private function phpStreamsNeedTimeout(): bool
+    {
+        if (self::hasCurl() || \constant(GuzzleClientInterface::class . '::MAJOR_VERSION') !== 7) {
+            return false;
+        }
+
+        return !$this->client instanceof GuzzleClient || !$this->client->getConfig('timeout');
+    }
+
+    /** Whether Guzzle can use cURL. On some servers, its functions are disabled in php.ini. */
+    private static function hasCurl(): bool
+    {
+        return \extension_loaded('curl')
+            && (\function_exists('curl_exec') || \function_exists('curl_multi_exec'));
     }
 
     /**
@@ -227,7 +257,7 @@ final class HttpClient
      */
     private function curlOptions(float $readTimeout, bool $sendOnce): array
     {
-        if (!\extension_loaded('curl')) {
+        if (!self::hasCurl()) {
             return [];
         }
         $curl = [];
@@ -259,7 +289,7 @@ final class HttpClient
      */
     private function cancellableClient(): ?GuzzleClient
     {
-        if (!$this->owned || !\function_exists('curl_multi_init')) {
+        if (!$this->owned || !\function_exists('curl_multi_exec')) {
             return null;
         }
         if ($this->cancellableClient === null) {

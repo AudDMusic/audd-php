@@ -27,6 +27,9 @@
         "psr/http-factory": "^1.0",
         "psr/log": "^3.0"
     },
+    "suggest": {
+        "ext-curl": "Without it, each file is loaded into memory before it's sent"
+    },
     "require-dev": {
         "phpunit/phpunit": "^10.5",
         "phpstan/phpstan": "^1.11",

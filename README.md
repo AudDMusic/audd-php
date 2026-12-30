@@ -265,6 +265,8 @@ $audd = new AudD(
 
 **Timeouts.** Defaults are 30s connect / 60s read for standard endpoints, and 30s connect / 1 hour read for the enterprise endpoint (which can legitimately process multi-hour files). The read timeout is how long a request may go without receiving data. Override it per call with `timeout:` (seconds).
 
+**cURL.** Make sure that PHP has the extension `curl`. Without it, each file is loaded into memory before it's sent.
+
 ## Streams
 
 Real-time recognition off radio streams, broadcast feeds, and any other long-running URL. Configure once, then either receive callbacks on your server or poll for events.
