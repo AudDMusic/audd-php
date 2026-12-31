@@ -13,7 +13,6 @@ jobs:
   test:
     name: tests + phpstan (PHP ${{ matrix.php }}, Guzzle ${{ matrix.guzzle }})
     runs-on: ubuntu-latest
-    continue-on-error: ${{ matrix.try == true }}
     strategy:
       fail-fast: false
       matrix:
@@ -22,7 +21,6 @@ jobs:
         include:
           - php: '8.5'
             guzzle: '8'
-            try: true
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
