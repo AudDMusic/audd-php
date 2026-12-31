@@ -440,15 +440,15 @@ final class AudD
                 }
                 if ($base !== null) {
                     // Anchor the fragment-relative ms offsets to the chunk's
-                    // position in the user's file. Default to 0 ms within the
-                    // fragment when the raw offsets are absent.
+                    // position in the user's file. A missing start counts as
+                    // 0 ms; without an end offset, the end is unknown.
                     $start = self::asOptInt($song['start_offset'] ?? null) ?? 0;
                     $end = self::asOptInt($song['end_offset'] ?? null) ?? 0;
                     // Add whole milliseconds and divide once: 24 + 9.02 is
                     // 33.019999999999996, 33020 / 1000 is 33.02.
                     $baseMs = round($base * 1000);
                     $song['start_seconds'] = ($baseMs + $start) / 1000;
-                    $song['end_seconds'] = ($baseMs + $end) / 1000;
+                    $song['end_seconds'] = $end !== 0 ? ($baseMs + $end) / 1000 : null;
                 }
                 $out[] = new EnterpriseMatch($song);
             }

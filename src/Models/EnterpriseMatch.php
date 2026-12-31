@@ -48,7 +48,8 @@ final class EnterpriseMatch extends ForwardCompatModel
      * `result` is a list of chunks, each tagged with its `offset` (the chunk's
      * position in the file); the fragment-relative `start_offset`/`end_offset`
      * (ms) are added to that file anchor to give a precise file-relative time.
-     * Null when the chunk offset was absent or unparseable.
+     * Null when the chunk offset was absent or unparseable; `end_seconds` also
+     * when the match has no `end_offset`.
      */
     public readonly ?float $start_seconds;
     public readonly ?float $end_seconds;

@@ -81,6 +81,30 @@ final class EnterpriseOffsetsTest extends TestCase
         self::assertSame(33.98, $matches[0]->end_seconds);
     }
 
+    public function testWithoutAnEndOffsetTheEndIsUnknown(): void
+    {
+        // A match from a custom catalog can come without one. An end of 0 would be before the start.
+        $mock = new MockHttp();
+        $mock->handler->append(MockHttp::jsonResponse(200, [
+            'status' => 'success',
+            'result' => [
+                ['offset' => '00:24', 'songs' => [
+                    ['audio_id' => 7, 'start_offset' => 1],
+                    ['audio_id' => 8, 'start_offset' => 1, 'end_offset' => 0],
+                ]],
+            ],
+        ]));
+
+        $audd = new AudD(apiToken: 'test', httpClient: $mock->buildClient());
+        $matches = $audd->recognizeEnterprise('https://audd.tech/long.mp3', limit: 1);
+
+        self::assertCount(2, $matches);
+        foreach ($matches as $match) {
+            self::assertSame(24.001, $match->start_seconds);
+            self::assertNull($match->end_seconds);
+        }
+    }
+
     public function testChunkOffsetOverOneHourAnchorsSeconds(): void
     {
         $mock = new MockHttp();
